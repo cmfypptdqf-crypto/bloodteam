@@ -1,0 +1,194 @@
+import requests
+import json
+
+def encurtar_url_4br(url_longa, custom_alias=None):
+    """
+    Encurta uma URL usando o 4br.me
+    
+    Args:
+        url_longa (str): URL original para encurtar
+        custom_alias (str, optional): Alias personalizado (sem espaços ou caracteres especiais)
+    
+    Returns:
+        dict: Dicionário com resultado da operação
+    """
+    
+    # API endpoint do 4br.me
+    api_url = "https://4br.me/api/v1/links"
+    
+    # Preparar os dados
+    data = {
+        "url": url_longa
+    }
+    
+    # Adicionar alias personalizado se fornecido
+    if custom_alias:
+        data["custom_alias"] = custom_alias
+    
+    # Headers para a requisição
+    headers = {
+        "Content-Type": "application/json",
+        "Accept": "application/json"
+    }
+    
+    try:
+        # Fazer a requisição POST
+        response = requests.post(api_url, data=json.dumps(data), headers=headers)
+        
+        # Verificar se a requisição foi bem-sucedida
+        if response.status_code == 201:
+            resultado = response.json()
+            return {
+                "sucesso": True,
+                "url_original": url_longa,
+                "url_encurtada": resultado.get("short_url"),
+                "alias": resultado.get("alias"),
+                "cliques": resultado.get("clicks", 0),
+                "resposta_completa": resultado
+            }
+        else:
+            return {
+                "sucesso": False,
+                "erro": f"Erro HTTP {response.status_code}",
+                "detalhes": response.text,
+                "url_original": url_longa
+            }
+            
+    except requests.exceptions.RequestException as e:
+        return {
+            "sucesso": False,
+            "erro": "Falha na conexão",
+            "detalhes": str(e),
+            "url_original": url_longa
+        }
+
+# Versão alternativa usando a interface web (se a API não estiver disponível)
+def encurtar_url_4br_web(url_longa):
+    """
+    Alternativa usando a interface web do 4br.me
+    Nota: Este método pode ser menos confiável se a estrutura do site mudar
+    """
+    import re
+    
+    try:
+        # Simular um formulário web
+        post_data = {
+            'url': url_longa,
+            'submit': 'Encurtar'
+        }
+        
+        response = requests.post('https://4br.me/', data=post_data)
+        
+        if response.status_code == 200:
+            # Tentar encontrar a URL encurtada na resposta
+            padrao = r'https://4br\.me/[a-zA-Z0-9]+'
+            matches = re.findall(padrao, response.text)
+            
+            # Filtrar apenas URLs que parecem ser o resultado (não outros links da página)
+            for match in matches:
+                if '/assets/' not in match and '/cdn-cgi/' not in match:
+                    return {
+                        "sucesso": True,
+                        "url_original": url_longa,
+                        "url_encurtada": match,
+                        "metodo": "web_scraping"
+                    }
+            
+            return {
+                "sucesso": False,
+                "erro": "URL encurtada não encontrada na resposta",
+                "url_original": url_longa
+            }
+        else:
+            return {
+                "sucesso": False,
+                "erro": f"Erro HTTP {response.status_code}",
+                "url_original": url_longa
+            }
+            
+    except Exception as e:
+        return {
+            "sucesso": False,
+            "erro": "Falha na requisição web",
+            "detalhes": str(e),
+            "url_original": url_longa
+        }
+
+# Função para expandir URL encurtada
+def expandir_url_4br(url_encurtada):
+    """
+    Expande uma URL do 4br.me para obter a URL original
+    
+    Args:
+        url_encurtada (str): URL encurtada do 4br.me
+    
+    Returns:
+        dict: Dicionário com resultado da operação
+    """
+    try:
+        # Fazer uma requisição HEAD para obter o redirecionamento
+        response = requests.head(url_encurtada, allow_redirects=True)
+        
+        return {
+            "sucesso": True,
+            "url_encurtada": url_encurtada,
+            "url_original": response.url,
+            "status_code": response.status_code
+        }
+        
+    except requests.exceptions.RequestException as e:
+        return {
+            "sucesso": False,
+            "erro": "Falha na conexão",
+            "detalhes": str(e),
+            "url_encurtada": url_encurtada
+        }
+
+# Exemplo de uso
+if __name__ == "__main__":
+    # URL para encurtar
+    url_exemplo = "https://www.exemplo.com/artigo-muito-longo-com-muitos-parametros?id=123&categoria=tech"
+    
+    print("=== Teste de Encurtamento ===")
+    
+    # Método 1: Usando API (preferencial)
+    print("\n1. Usando API:")
+    resultado_api = encurtar_url_4br(url_exemplo, custom_alias="meu-link")
+    
+    if resultado_api["sucesso"]:
+        print(f"✅ Sucesso!")
+        print(f"   Original: {resultado_api['url_original']}")
+        print(f"   Encurtada: {resultado_api['url_encurtada']}")
+        print(f"   Alias: {resultado_api['alias']}")
+        print(f"   Cliques: {resultado_api['cliques']}")
+    else:
+        print(f"❌ Falha: {resultado_api['erro']}")
+        
+        # Tentar método alternativo se a API falhar
+        print("\n2. Tentando método web alternativo:")
+        resultado_web = encurtar_url_4br_web(url_exemplo)
+        
+        if resultado_web["sucesso"]:
+            print(f"✅ Sucesso (método web)!")
+            print(f"   Original: {resultado_web['url_original']}")
+            print(f"   Encurtada: {resultado_web['url_encurtada']}")
+        else:
+            print(f"❌ Falha no método web também: {resultado_web['erro']}")
+    
+    # Exemplo de expansão
+    print("\n=== Teste de Expansão ===")
+    if resultado_api["sucesso"]:
+        url_para_expandir = resultado_api["url_encurtada"]
+    elif 'url_encurtada' in resultado_web and resultado_web["sucesso"]:
+        url_para_expandir = resultado_web["url_encurtada"]
+    else:
+        url_para_expandir = "https://4br.me/exemplo"
+    
+    resultado_expansao = expandir_url_4br(url_para_expandir)
+    
+    if resultado_expansao["sucesso"]:
+        print(f"✅ Expansão bem-sucedida!")
+        print(f"   Encurtada: {resultado_expansao['url_encurtada']}")
+        print(f"   Original: {resultado_expansao['url_original']}")
+    else:
+        print(f"❌ Falha na expansão: {resultado_expansao['erro']}")
